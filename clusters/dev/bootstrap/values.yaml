@@ -1,0 +1,62 @@
+# Helm values for the argo/argo-cd chart (7.7.x). Installed one-time from
+# install.sh, after which ArgoCD manages its own upgrades via the
+# `argocd-self-managed` Application in clusters/dev/root-app.yaml.
+global:
+  domain: argocd.local   # override via install.sh -Ddomain=<dns> when using Azure DNS
+
+configs:
+  params:
+    server.insecure: true   # TLS terminates at Istio ingress; keep this in a private cluster in prod
+  cm:
+    timeout.reconciliation: 60s
+    resource.exclusions: |
+      - apiGroups:
+          - cilium.io
+        kinds:
+          - CiliumIdentity
+        clusters:
+          - "*"
+
+server:
+  service:
+    type: ClusterIP
+  ingress:
+    enabled: false   # exposure is handled by Istio Gateway in apps/traffic
+
+controller:
+  replicas: 1
+
+repoServer:
+  replicas: 1
+
+applicationSet:
+  enabled: true
+  replicas: 1
+
+notifications:
+  enabled: false
+
+dex:
+  enabled: false
+
+redis-ha:
+  enabled: false
+redis:
+  enabled: true
+
+# Keep resource requests tiny so the whole platform fits on two B2s nodes.
+controller:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+repoServer:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+server:
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi

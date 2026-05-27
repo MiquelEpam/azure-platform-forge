@@ -1,0 +1,28 @@
+# App-of-Apps root. One kubectl apply to reconcile the whole cluster from git.
+# This Application renders the Application manifests under clusters/dev/apps/
+# (directory: non-recursive) and ArgoCD then syncs each child independently.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    # Replace with your fork when you push the repo.
+    repoURL: https://github.com/miquelmartin/azure-platform-forge.git
+    targetRevision: main
+    path: clusters/dev/apps
+    directory:
+      recurse: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -1,0 +1,98 @@
+name: app-ci
+
+on:
+  pull_request:
+    paths:
+      - "services/**"
+      - "tools/**"
+      - "apps/**"
+      - "clusters/**"
+      - ".github/workflows/app-ci.yml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  python:
+    name: python lint + test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - services/demo-api
+          - tools/mesh-health
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.5.11"
+
+      - name: Setup Python
+        run: uv python install 3.12
+
+      - name: Install deps
+        run: uv sync --all-extras --dev
+
+      - name: ruff
+        run: uv run ruff check .
+
+      - name: ruff format
+        run: uv run ruff format --check .
+
+      - name: pytest
+        run: uv run pytest -q
+
+  docker:
+    name: docker build (demo-api)
+    runs-on: ubuntu-latest
+    needs: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: services/demo-api
+          push: false
+          tags: demo-api:ci
+
+  k8s-lint:
+    name: helm + kustomize lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: "v3.16.3"
+
+      - name: Install kustomize
+        run: |
+          curl -sS https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh | bash
+          sudo mv kustomize /usr/local/bin/
+
+      - name: helm lint (third-party values)
+        run: |
+          set -euo pipefail
+          helm repo add argo https://argoproj.github.io/argo-helm
+          helm repo add istio https://istio-release.storage.googleapis.com/charts
+          helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+          helm repo update
+
+          helm lint --strict --values clusters/dev/bootstrap/values.yaml argo/argo-cd --version 7.7.10
+          helm lint --strict --values apps/istio/base/values.yaml       istio/base        --version 1.24.1
+          helm lint --strict --values apps/istio/istiod/values.yaml     istio/istiod      --version 1.24.1
+          helm lint --strict --values apps/istio/gateway/values.yaml    istio/gateway     --version 1.24.1
+          helm lint --strict --values apps/monitoring/values.yaml       prometheus-community/kube-prometheus-stack --version 65.5.0
+
+      - name: kustomize build (demo-api)
+        run: kustomize build apps/demo-api/overlays/dev > /dev/null

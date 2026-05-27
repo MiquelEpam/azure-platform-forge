@@ -1,0 +1,79 @@
+# Multi-window, multi-burn-rate alerts for a 99.5% availability SLO on demo-api.
+# Short window catches fast-burning incidents (minutes), long window catches
+# slow regressions. Both must trip to page.
+#
+# See: Google SRE workbook - Alerting on SLOs, table of recommended windows.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: demo-api-slo
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: demo-api
+    release: kps  # matches the kube-prometheus-stack rule selector
+spec:
+  groups:
+    - name: demo-api.slo
+      interval: 30s
+      rules:
+        # Recording rules: error ratio over short and long windows.
+        - record: demo_api:error_ratio:5m
+          expr: |
+            sum(rate(demo_api_errors_total[5m]))
+              /
+            clamp_min(sum(rate(demo_api_requests_total[5m])), 1e-9)
+
+        - record: demo_api:error_ratio:1h
+          expr: |
+            sum(rate(demo_api_errors_total[1h]))
+              /
+            clamp_min(sum(rate(demo_api_requests_total[1h])), 1e-9)
+
+        - record: demo_api:error_ratio:6h
+          expr: |
+            sum(rate(demo_api_errors_total[6h]))
+              /
+            clamp_min(sum(rate(demo_api_requests_total[6h])), 1e-9)
+
+        # 2% error budget -> 0.995 SLO. Burn rates 14.4 (fast) / 6 (slow).
+        - alert: DemoApiFastErrorBudgetBurn
+          expr: |
+            demo_api:error_ratio:5m  > (14.4 * 0.005)
+            and
+            demo_api:error_ratio:1h  > (14.4 * 0.005)
+          for: 2m
+          labels:
+            severity: page
+            service: demo-api
+          annotations:
+            summary: "demo-api burning error budget fast (14.4x)"
+            description: |
+              5m error ratio {{ $value | humanizePercentage }} and 1h ratio also above threshold.
+              At this rate, a month's 99.5% budget is exhausted in <2 hours.
+
+        - alert: DemoApiSlowErrorBudgetBurn
+          expr: |
+            demo_api:error_ratio:1h  > (6 * 0.005)
+            and
+            demo_api:error_ratio:6h  > (6 * 0.005)
+          for: 15m
+          labels:
+            severity: ticket
+            service: demo-api
+          annotations:
+            summary: "demo-api burning error budget slowly (6x)"
+            description: "Sustained elevated error ratio. Investigate before the budget is gone."
+
+        - alert: DemoApiHighLatencyP99
+          expr: |
+            histogram_quantile(
+              0.99,
+              sum by (le) (rate(demo_api_request_duration_seconds_bucket[5m]))
+            ) > 1
+          for: 10m
+          labels:
+            severity: ticket
+            service: demo-api
+          annotations:
+            summary: "demo-api p99 latency > 1s"
+            description: "p99 = {{ $value | humanizeDuration }} over the last 5 minutes."

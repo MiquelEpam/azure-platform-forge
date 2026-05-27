@@ -1,0 +1,36 @@
+# istio/istiod chart values (1.24.x). The control plane.
+revision: ""
+pilot:
+  autoscaleEnabled: false
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+global:
+  istioNamespace: istio-system
+  proxy:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi
+  logging:
+    level: default:info
+  meshID: forge-mesh
+
+meshConfig:
+  accessLogFile: /dev/stdout
+  defaultConfig:
+    holdApplicationUntilProxyStarts: true
+    tracing:
+      sampling: 10.0
+  enablePrometheusMerge: true
+  defaultProviders:
+    metrics:
+      - prometheus

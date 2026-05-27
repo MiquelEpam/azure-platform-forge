@@ -1,0 +1,4 @@
+# istio/base chart values (1.24.x). CRDs + cluster roles only; no workloads.
+defaultRevision: default
+global:
+  istioNamespace: istio-system

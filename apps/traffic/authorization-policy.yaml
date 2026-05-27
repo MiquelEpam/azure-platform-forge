@@ -1,0 +1,22 @@
+# Only the Istio ingress gateway may call demo-api (zero-trust within the mesh).
+# Any other caller — including pods in the same namespace — is denied by Istio
+# authz evaluation.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: demo-api-allow-ingress
+  namespace: demo
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: demo-api
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "cluster.local/ns/istio-system/sa/istio-ingressgateway-service-account"
+      to:
+        - operation:
+            methods: ["GET", "POST"]
+            paths: ["/", "/api/*", "/healthz", "/healthz/ready", "/metrics"]

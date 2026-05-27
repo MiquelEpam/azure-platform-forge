@@ -1,0 +1,60 @@
+# OpenTofu / Terraform
+**/.terraform/*
+**/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+.tofu/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.env
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+.tox/
+
+# Node (for any tooling)
+node_modules/
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Kubeconfig / secrets accidentally saved
+kubeconfig
+*.kubeconfig
+secrets.yaml
+!**/secrets.example.yaml
+
+# Helm
+charts/*.tgz
+apps/**/charts/
+
+# Local tool caches
+.uv/
+uv.lock

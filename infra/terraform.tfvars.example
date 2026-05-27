@@ -1,0 +1,26 @@
+project     = "forge"
+environment = "dev"
+location    = "westeurope"
+
+vnet_cidr       = "10.40.0.0/16"
+aks_subnet_cidr = "10.40.1.0/24"
+
+aks_kubernetes_version = "1.30"
+aks_system_node_count  = 2
+aks_system_vm_size     = "Standard_B2s"
+
+aks_spot_enabled   = true
+aks_spot_vm_size   = "Standard_B2s"
+aks_spot_max_count = 3
+
+enable_private_cluster = false
+
+# Leave empty to skip creating a public DNS zone. If set, you must
+# delegate the NS records (see output `dns_zone_name_servers`).
+dns_zone_name = ""
+
+tags = {
+  project    = "azure-platform-forge"
+  managed_by = "opentofu"
+  owner      = "platform"
+}
